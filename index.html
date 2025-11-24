@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wood Calculator </title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #007bff; /* Blue */
+            --success: #28a745; /* Green */
+            --warning: #ffc107; /* Yellow/Orange */
+            --danger: #dc3545;  /* Red */
+            --dark: #343a40;
+            --bg: #e9ecef;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--bg);
+            margin: 0;
+            padding: 10px;
+            padding-bottom: 100px; /* Space for buttons */
+        }
+
+        /* --- THE SHEET (What gets printed/saved) --- */
+        #sheet {
+            background: white;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 5px;
+            max-width: 100%;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 2px solid var(--dark);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .company-input {
+            font-size: 22px;
+            font-weight: bold;
+            border: none;
+            width: 100%;
+            text-transform: uppercase;
+        }
+
+        .sub-input {
+            font-size: 12px;
+            color: #666;
+            border: none;
+            width: 100%;
+        }
+
+        .meta-data {
+            text-align: right;
+        }
+
+        input[type="date"] {
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 5px;
+            font-family: inherit;
+        }
+
+        /* Table */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        th {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 8px;
+            font-size: 12px;
+        }
+
+        td {
+            border: 1px solid #dee2e6;
+            height: 40px;
+            padding: 0;
+            text-align: center;
+        }
+
+        /* Inputs inside cells */
+        .cell-inp {
+            width: 100%;
+            height: 100%;
+            border: none;
+            text-align: center;
+            font-size: 14px;
+            background: transparent;
+        }
+        .cell-inp:focus { background: #e2e6ea; outline: none; }
+
+        /* Amount Cell */
+        .amt-cell {
+            background: #f8f9fa;
+            font-weight: bold;
+            color: #333;
+        }
+
+        /* Totals Area */
+        .total-box {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+        .t-row {
+            display: flex;
+            justify-content: space-between;
+            width: 200px;
+            padding: 5px;
+            border-bottom: 1px solid #ddd;
+        }
+        .grand-total {
+            font-weight: bold;
+            background: #333;
+            color: white;
+            border: none;
+        }
+
+        /* Signature (Hidden normally, shown on print) */
+        .footer-sig {
+            display: none;
+            margin-top: 50px;
+            justify-content: space-between;
+            font-size: 12px;
+        }
+        .sig-line { border-top: 1px solid black; width: 40%; text-align: center; padding-top: 5px; }
+
+        /* Delete Button */
+        .del-btn {
+            background: #ffebee;
+            color: red;
+            border: none;
+            font-weight: bold;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* --- CONTROL BAR (Fixed Bottom) --- */
+        .control-bar {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: white;
+            padding: 15px;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            z-index: 999;
+        }
+
+        .btn {
+            padding: 12px 15px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            color: white;
+            font-size: 14px;
+            flex: 1; /* Equal width */
+        }
+
+        .btn-add { background: var(--dark); }
+        .btn-img { background: var(--success); } /* Green for Image */
+        .btn-pdf { background: var(--primary); } /* Blue for PDF */
+
+        /* --- PRINT/SAVE MODE STYLES --- */
+        /* When we add class "saving-mode" to body, these styles apply */
+        body.saving-mode .del-col,
+        body.saving-mode .del-btn,
+        body.saving-mode .control-bar {
+            display: none !important;
+        }
+
+        body.saving-mode .footer-sig {
+            display: flex !important;
+        }
+
+        body.saving-mode #sheet {
+            box-shadow: none;
+            border: 1px solid #eee;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="sheet">
+        <div class="header">
+            <div style="width: 60%;">
+                <input type="text" class="company-input" value="WOOD INVOICE" placeholder="COMPANY NAME">
+                <input type="text" class="sub-input" value="Click to add address or mobile">
+            </div>
+            <div class="meta-data">
+                <small>Date:</small><br>
+                <input type="date" id="datePicker"><br>
+                <small style="color:#888; margin-top:5px; display:block;">W × T × L ÷ 144</small>
+            </div>
+        </div>
+
+        <table id="grid">
+            <thead>
+                <tr>
+                    <th style="width:30px;">#</th>
+                    <th>Width<br>(Inch)</th>
+                    <th>Thick<br>(Inch)</th>
+                    <th>Length<br>(Feet)</th>
+                    <th>Qty<br>(Nos)</th>
+                    <th>CFT</th>
+                    <th>Rate</th>
+                    <th>Amount</th>
+                    <th class="del-col" style="width:30px;">X</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+
+        <div class="total-box">
+            <div class="t-row">
+                <span>Total Items:</span>
+                <span id="sumQty">0</span>
+            </div>
+            <div class="t-row grand-total">
+                <span>Total CFT:</span>
+                <span id="sumCFT">0.00</span>
+            </div>
+
+            <!-- Totals -->
+            <div class="t-row">
+                <span>Subtotal:</span>
+                <span id="amountVal">0.00</span>
+            </div>
+            <div class="t-row">
+                <span>Tax %:</span>
+                <input type="number" id="taxInp" class="cell-inp" style="width:80px; text-align:right; border-bottom:1px solid #ccc;" placeholder="0" oninput="calc()">
+            </div>
+
+            <!-- Advance Layout -->
+            <div class="t-row grand-total" style="background:#555;">
+                <span>Grand Total:</span>
+                <span id="gTotal">0.00</span>
+            </div>
+            <div class="t-row">
+                <span>Advance:</span>
+                <input type="number" id="advInp" class="cell-inp" style="width:80px; text-align:right; border-bottom:1px solid #ccc;" placeholder="0" oninput="calc()">
+            </div>
+            <div class="t-row grand-total">
+                <span>Balance:</span>
+                <span id="balDue">0.00</span>
+            </div>
+        </div>        <div class="footer-sig">
+            <div class="sig-line">Checked By</div>
+            <div class="sig-line">Authorized Signature</div>
+        </div>
+    </div>
+
+    <div class="control-bar">
+        <button class="btn btn-add" onclick="addRow()">+ Row</button>
+        <button class="btn btn-img" onclick="downloadImage()">Save Image</button>
+        <button class="btn btn-pdf" onclick="downloadPDF()">Save PDF</button>
+    </div>
+
+<script>
+    // 1. SETUP
+    const dateInput = document.getElementById('datePicker');
+    dateInput.valueAsDate = new Date(); // Set today
+    let rowCount = 0;
+
+    // 2. LOGIC (Add/Calc/Delete)
+    function addRow() {
+        rowCount++;
+        const tbody = document.getElementById('tableBody');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${rowCount}</td>
+            <td><input type="number" step="0.25" class="cell-inp" oninput="calc()" placeholder="0"></td>
+            <td><input type="number" step="0.25" class="cell-inp" oninput="calc()" placeholder="0"></td>
+            <td><input type="number" step="0.5" class="cell-inp" oninput="calc()" placeholder="0"></td>
+            <td><input type="number" class="cell-inp" oninput="calc()" value="1"></td>
+            <td style="font-weight:bold; color:#333;" class="res-cell">0.00</td>
+            <td><input type="number" class="cell-inp" oninput="calc()" placeholder="0"></td>
+            <td style="font-weight:bold; color:#333;" class="amt-cell">0.00</td>
+            <td class="del-col"><button class="del-btn" onclick="delRow(this)">×</button></td>
+        `;
+        tbody.appendChild(tr);
+        renumber();
+    }
+
+    function delRow(btn) {
+        btn.closest('tr').remove();
+        renumber();
+        calc();
+    }
+
+    function renumber() {
+        const rows = document.querySelectorAll('#tableBody tr');
+        rows.forEach((row, i) => {
+            row.cells[0].innerText = i + 1;
+        });
+        rowCount = rows.length;
+    }
+
+    function calc() {
+        let tQ = 0, tV = 0, tAmt = 0;
+        document.querySelectorAll('#tableBody tr').forEach(row => {
+            const inps = row.getElementsByTagName('input');
+            const w = parseFloat(inps[0].value) || 0;
+            const t = parseFloat(inps[1].value) || 0;
+            const l = parseFloat(inps[2].value) || 0;
+            const q = parseFloat(inps[3].value) || 0;
+            const r = parseFloat(inps[4].value) || 0;
+
+            const cft = (w * t * l * q) / 144;
+            const amt = cft * r;
+
+            row.cells[5].innerText = cft === 0 ? '' : cft.toFixed(3);
+            row.cells[7].innerText = amt === 0 ? '0.00' : amt.toFixed(2);
+
+            tQ += q;
+            tV += cft;
+            tAmt += amt;
+        });
+        document.getElementById('sumQty').innerText = tQ;
+        document.getElementById('sumCFT').innerText = tV.toFixed(3);
+        document.getElementById('amountVal').innerText = tAmt.toFixed(2);
+
+        // Tax Logic
+        const taxPer = parseFloat(document.getElementById('taxInp').value) || 0;
+        const taxAmt = tAmt * (taxPer / 100);
+
+        const grandTotal = tAmt + taxAmt;
+        document.getElementById('gTotal').innerText = grandTotal.toFixed(2);
+
+        // Advance Logic
+        const adv = parseFloat(document.getElementById('advInp').value) || 0;
+        const balance = grandTotal - adv;
+        document.getElementById('balDue').innerText = balance.toFixed(2);
+    }    // 3. DOWNLOAD IMAGE FUNCTION
+    function downloadImage() {
+        // Prepare UI
+        document.body.classList.add('saving-mode');
+        const element = document.getElementById('sheet');
+
+        // Use html2canvas (bundled in html2pdf)
+        html2pdf().from(element).outputImg('img').then((img) => {
+            // This usually returns an image element, but for direct download we use canvas approach manually
+            // via the underlying library or a simple workaround:
+
+            // Re-trigger using standard canvas logic for better image download control
+            html2canvas(element, { scale: 2 }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'Wood_Calc_' + dateInput.value + '.jpg';
+                link.href = canvas.toDataURL('image/jpeg', 0.9);
+                link.click();
+
+                // Restore UI
+                document.body.classList.remove('saving-mode');
+            });
+        });
+    }
+
+    // 4. DOWNLOAD PDF FUNCTION
+    function downloadPDF() {
+        // Prepare UI
+        document.body.classList.add('saving-mode');
+        const element = document.getElementById('sheet');
+
+        const opt = {
+            margin: 0.2,
+            filename: 'Wood_Calc_' + dateInput.value + '.pdf',
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(element).save().then(() => {
+            // Restore UI after save dialog opens
+            setTimeout(() => {
+                document.body.classList.remove('saving-mode');
+            }, 1000);
+        });
+    }
+
+    // Explicitly load html2canvas separately if the bundle misses specific image triggers
+    // But the bundle usually works. Just in case, we add the canvas script logic dynamically if needed.
+    // For now, the bundle above is sufficient.
+
+    // Init
+    for(let i=0; i<5; i++) addRow();
+
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+</body>
+</html>

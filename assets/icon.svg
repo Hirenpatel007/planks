@@ -1,0 +1,21 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <rect width="512" height="512" fill="#8B4513"/>
+  <rect x="50" y="50" width="412" height="412" rx="40" ry="40" fill="#CD853F" stroke="#5D4037" stroke-width="20"/>
+  <line x1="0" y1="100" x2="512" y2="100" stroke="#654321" stroke-width="5" opacity="0.5"/>
+  <line x1="0" y1="200" x2="512" y2="200" stroke="#654321" stroke-width="5" opacity="0.5"/>
+  <line x1="0" y1="300" x2="512" y2="300" stroke="#654321" stroke-width="5" opacity="0.5"/>
+  <line x1="0" y1="400" x2="512" y2="400" stroke="#654321" stroke-width="5" opacity="0.5"/>
+
+  <!-- Calculator Screen -->
+  <rect x="130" y="130" width="252" height="100" fill="#F0F8FF" stroke="#333" stroke-width="5"/>
+  <text x="360" y="200" font-family="monospace" font-size="40" fill="#333" text-anchor="end">123.45</text>
+
+  <!-- Buttons -->
+  <rect x="130" y="260" width="60" height="60" fill="#333" rx="10"/>
+  <rect x="226" y="260" width="60" height="60" fill="#333" rx="10"/>
+  <rect x="322" y="260" width="60" height="60" fill="#333" rx="10"/>
+
+  <rect x="130" y="350" width="60" height="60" fill="#333" rx="10"/>
+  <rect x="226" y="350" width="60" height="60" fill="#333" rx="10"/>
+  <rect x="322" y="350" width="60" height="60" fill="#333" rx="10"/>
+</svg>

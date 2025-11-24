@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wood Volume Matrix Calculator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* CSS Styling: Controls Layout, Fonts, and Colors */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f9; color: #333; }
+        .container { max-width: 98%; margin: auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2); }
+        h1 { text-align: center; color: #0056b3; border-bottom: 3px solid #0056b3; padding-bottom: 10px; margin-bottom: 25px; }
+        .input-group { margin-bottom: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+        input[type="number"], input[type="text"] { width: 90%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { background-color: #28a745; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; margin-top: 5px; margin-right: 8px; transition: background-color 0.3s; }
+        button:hover { background-color: #218838; }
+        .results { margin-top: 20px; padding: 15px; background-color: #e9ecef; border-radius: 6px; font-size: 1.2em; }
+        .results strong { color: #d9534f; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #0056b3; color: white; position: sticky; top: 0; }
+        .action-btn { padding: 5px 8px; font-size: 12px; }
+        .delete-btn { background-color: #dc3545; }
+        .print-btn { background-color: #3f51b5; }
+        .export-btn { background-color: #17a2b8; }
+        .clear-btn { background-color: #6c757d; }
+        .view-btn { background-color: #ff9800; }
+        .img-btn { background-color: #17a2b8; } /* Teal for Image */
+
+        /* Matrix specific styling */
+        #matrixCalculator table { width: auto; min-width: 100%; font-size: 0.8em; table-layout: fixed; }
+        #matrixCalculator th, #matrixCalculator td { padding: 5px; text-align: center; border: 1px solid #ccc; }
+        #matrixCalculator thead th:first-child { width: 80px; position: sticky; left: 0; z-index: 10; background-color: #0056b3; }
+        #matrixCalculator td:first-child { font-weight: bold; position: sticky; left: 0; background-color: #f8f8f8; z-index: 5; }
+        #matrixCalculator input { width: 100%; padding: 3px; border: none; text-align: center; background-color: #ffffe0; }
+        #matrixCalculator .cft-display { font-weight: bold; color: #0056b3; }
+        #matrixContainer { overflow-x: auto; margin-top: 15px; }
+
+        /* Modal Styling (For View Option) */
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.7); }
+        .modal-content { background-color: #fefefe; margin: 5% auto; padding: 20px; border: 1px solid #888; width: 90%; max-width: 700px; border-radius: 10px; }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; }
+        .close:hover, .close:focus { color: #000; text-decoration: none; cursor: pointer; }
+        #viewTable { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        #viewTable th { background-color: #007bff; color: white; }
+
+        /* Print Media Query */
+        @media print {
+            body { background-color: #fff; }
+            .no-print { display: none !important; }
+            h1 { border-bottom: 2px solid #333 !important; color: #000 !important; }
+            th { background-color: #ccc !important; color: #000 !important; }
+        }
+
+        /* Saving Mode (Clean View) */
+        body.saving-mode .container { display: none !important; }
+        body.saving-mode #cleanReportArea { display: block !important; background: white; padding: 20px; min-height: 100vh; }
+        #cleanReportArea { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="no-print">
+        <h1>📐 Wood Volume Matrix Calculator</h1>
+        <p>Formula Used: CFT = (L (Feet) × W (Inch) × T (Inch) × Nos) / 144</p>
+    </div>
+
+    <div id="matrixCalculator" class="calculator-page">
+        <div class="input-group">
+            <label for="matrixName">Report Name:</label>
+            <input type="text" id="matrixName" placeholder="e.g. 4 x T mm Stock" value="">
+        </div>
+
+        <div class="input-group" style="background-color: #fff3cd;">
+            <label for="globalThickness">**Global Thickness (T) - in Inches:**</label>
+            <input type="number" id="globalThickness" value="1.0" oninput="initializeMatrixTable()">
+            <p style="font-size: 0.9em; margin-top: 5px;">Note: This thickness applies to all W x L combinations below.</p>
+        </div>
+
+        <h3>📏 Volume Matrix (W x T x L x Nos)</h3>
+
+        <div id="matrixContainer">
+            <table id="matrixTable">
+                <thead>
+                    <tr>
+                        <th rowspan="2">Size W (Inch)</th>
+                        <th colspan="37" id="lengthHeader">Length (L) - in Feet (3' to 12' in quarters)</th>
+                    </tr>
+                    <tr id="lengthRow">
+                        </tr>
+                </thead>
+                <tbody>
+                    </tbody>
+                <tfoot>
+                    <tr style="background-color: #e9ecef;">
+                        <th>Total CFT</th>
+                        </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div style="margin-top: 20px; text-align: center;">
+            <div class="results">
+                Matrix Grand Total CFT: <strong id="matrixGrandTotal">0.00</strong> CFT
+            </div>
+            <button class="view-btn" onclick="viewCurrentMatrixData()">View (Filled Cells)</button>
+            <button class="print-btn" onclick="saveMatrixDataAsEntry()">Save Data (Add to List)</button>
+            <button class="clear-btn" onclick="clearMatrixInputs()">Clear Matrix</button>
+        </div>
+    </div>
+    <hr>
+
+    <h2 style="text-align: center;">📊 Saved Matrix Reports</h2>
+    <div id="listContainer"></div>
+
+    <div class="list-actions no-print" style="margin-top: 20px; text-align: center;">
+        <button class="img-btn" onclick="downloadImage()">Save Image</button>
+        <button class="print-btn" onclick="downloadPDF()">Save PDF</button>
+        <button class="export-btn" onclick="exportToCSV()">Save to CSV (Export)</button>
+        <button class="clear-btn" onclick="clearList()">Clear All Lists</button>
+    </div>
+    <p style="margin-top: 15px; font-size: 1.1em; text-align: center;">Total CFT Sum of List: <strong id="totalCFTList">0.00</strong> CFT</p>
+
+    <div id="matrixViewModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3 style="color: #007bff;">✅ Filled Data (View)</h3>
+            <p>Thickness (T): <strong id="modalThicknessDisplay">1.00</strong> Inch</p>
+            <div style="overflow-x: auto;">
+                <table id="viewTable">
+                    <thead>
+                        <tr>
+                            <th>W (Inch)</th>
+                            <th>L (Feet)</th>
+                            <th>Nos</th>
+                            <th>CFT</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        </tbody>
+                </table>
+            </div>
+            <p style="margin-top: 15px; font-weight: bold;">Total CFT: <span id="modalGrandTotal">0.00</span></p>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden Area for Clean Export -->
+<div id="cleanReportArea">
+    <h2 style="text-align:center; border-bottom: 2px solid #333; padding-bottom:10px;">Wood Volume Report</h2>
+    <div id="cleanReportContent"></div>
+    <div style="margin-top:20px; text-align:right; font-weight:bold;">
+        Grand Total CFT: <span id="cleanGrandTotal">0.00</span>
+    </div>
+</div>
+ <script>
+    const STORAGE_KEY = 'matrix_measurements_v_final';
+    let measurements = [];
+    let matrixData = {};
+
+    // Fixed Size Arrays
+    const matrixWidths = [1,2,3, 4, 5, 6, 7, 8, 9, 10, 11, 12,13,14,15,16,17,18,19,20];
+    const matrixLengths = [1,1.25,1.50,1.75,2,2.25,2.50,2.75,3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5, 5.25, 5.5, 5.75, 6, 6.25, 6.5, 6.75, 7, 7.25, 7.5, 7.75, 8, 8.25, 8.5, 8.75, 9, 9.25, 9.5, 9.75, 10, 10.25, 10.5, 10.75, 11, 11.25, 11.5, 11.75, 12, 12.25, 12.5, 12.75, 13, 13.25, 13.5, 13.75, 14, 14.25, 14.5, 14.75, 15, 15.25, 15.5, 15.75, 16, 16.25, 16.5, 16.75, 17, 17.25, 17.5, 17.75, 18, 18.25, 18.5, 18.75, 19, 19.25, 19.5, 19.75, 20];
+
+    window.onload = () => {
+        loadMeasurements();
+        loadMatrixData();
+        initializeMatrixTable();
+        // Close modal on outside click
+        window.onclick = function(event) {
+            const modal = document.getElementById('matrixViewModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+    };
+
+    /* --- STORAGE & LOADING --- */
+    function saveMeasurements() { localStorage.setItem(STORAGE_KEY, JSON.stringify(measurements)); }
+    function loadMeasurements() {
+        const storedData = localStorage.getItem(STORAGE_KEY);
+        if (storedData) { measurements = JSON.parse(storedData); }
+        renderList();
+    }
+    function loadMatrixData() {
+        const storedData = localStorage.getItem('current_matrix_data');
+        if (storedData) { matrixData = JSON.parse(storedData); }
+
+        let savedT = 1.0;
+        for (const id in matrixData) {
+            savedT = matrixData[id].T;
+            break;
+        }
+        document.getElementById('globalThickness').value = savedT;
+    }
+    function saveMatrixData() {
+        localStorage.setItem('current_matrix_data', JSON.stringify(matrixData));
+    }
+    /* --- MATRIX CORE LOGIC --- */
+
+    function initializeMatrixTable() {
+        const headerRow = document.getElementById('lengthRow');
+        const lengthHeader = document.getElementById('lengthHeader');
+        const tbody = document.querySelector('#matrixTable tbody');
+        const thickness = parseFloat(document.getElementById('globalThickness').value) || 1.0;
+
+        headerRow.innerHTML = '';
+        matrixLengths.forEach(L => {
+            headerRow.innerHTML += `<th data-length="${L}">${L} ft</th>`;
+        });
+        lengthHeader.colSpan = matrixLengths.length;
+
+        tbody.innerHTML = '';
+        matrixWidths.forEach(W => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td data-width="${W}" class="matrix-width-cell">${W} x ${thickness.toFixed(2)}"</td>`;
+
+            matrixLengths.forEach(L => {
+                const id = `${W}x${thickness.toFixed(2)}x${L}`;
+                const data = matrixData[id] || { nos: '' };
+
+                const nos = parseInt(data.nos) || 0;
+                const cftValue = calculateMatrixCFT(L, W, thickness, nos);
+
+                if(nos > 0) {
+                    matrixData[id] = { L, W, T: thickness, nos, cft: cftValue };
+                } else {
+                     delete matrixData[id];
+                }
+
+                tr.innerHTML += `
+                    <td>
+                        <input type="number" id="N_${id}"
+                               oninput="updateMatrixCell('${W}', ${L})"
+                               value="${data.nos}" placeholder="Nos">
+                        <div id="CFT_${id}" class="cft-display">${cftValue.toFixed(4)}</div>
+                    </td>
+                `;
+            });
+            tbody.appendChild(tr);
+        });
+        saveMatrixData();
+        calculateMatrixGrandTotal();
+    }
+
+    function calculateMatrixCFT(L, W, T, N) {
+        L = parseFloat(L); W = parseFloat(W); T = parseFloat(T); N = parseInt(N) || 0;
+        if (N <= 0) return 0;
+        return (L * W * T * N) / 144;
+    }
+
+    function updateMatrixCell(W, L) {
+        const T = parseFloat(document.getElementById('globalThickness').value) || 1.0;
+        const T_fixed = T.toFixed(2);
+        const id = `${W}x${T_fixed}x${L}`;
+        const nosInput = document.getElementById(`N_${id}`);
+        const nos = parseInt(nosInput.value) || 0;
+
+        const cft = calculateMatrixCFT(L, W, T, nos);
+        document.getElementById(`CFT_${id}`).textContent = cft.toFixed(4);
+
+        if (nos > 0) {
+            matrixData[id] = { L, W, T, nos, cft };
+        } else {
+             delete matrixData[id];
+        }
+
+        saveMatrixData();
+        calculateMatrixGrandTotal();
+    }
+
+    function calculateMatrixGrandTotal() {
+        let grandTotal = 0;
+        let totalCFTsPerLength = {};
+
+        matrixLengths.forEach(L => totalCFTsPerLength[L] = 0);
+
+        for (const id in matrixData) {
+            const item = matrixData[id];
+            if (item.cft > 0) {
+                grandTotal += item.cft;
+                totalCFTsPerLength[item.L] += item.cft;
+            }
+        }
+        document.getElementById('matrixGrandTotal').textContent = grandTotal.toFixed(2);
+
+        const tfoot = document.querySelector('#matrixTable tfoot tr:last-child');
+        tfoot.innerHTML = '<th>Total CFT</th>';
+        matrixLengths.forEach(L => {
+            tfoot.innerHTML += `<td style="font-weight: bold;">${totalCFTsPerLength[L].toFixed(2)}</td>`;
+        });
+        return grandTotal;
+    }
+
+    /* --- VIEW MODAL LOGIC --- */
+
+    function viewCurrentMatrixData() {
+        const tbody = document.querySelector('#viewTable tbody');
+        tbody.innerHTML = '';
+
+        let viewTotalCFT = 0;
+        const thickness = parseFloat(document.getElementById('globalThickness').value).toFixed(2);
+
+        let viewDataArray = [];
+
+        for (const id in matrixData) {
+            const item = matrixData[id];
+            if (item.cft > 0) {
+                viewDataArray.push(item);
+                viewTotalCFT += item.cft;
+            }
+        }
+
+        if (viewDataArray.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">No data in matrix currently.</td></tr>';
+        } else {
+            viewDataArray.sort((a, b) => {
+                if (a.W !== b.W) { return a.W - b.W; }
+                return a.L - b.L;
+            });
+
+            viewDataArray.forEach(item => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${item.W}</td>
+                        <td>${item.L}</td>
+                        <td>${item.nos}</td>
+                        <td>${item.cft.toFixed(4)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        document.getElementById('modalThicknessDisplay').textContent = thickness + '"';
+        document.getElementById('modalGrandTotal').textContent = viewTotalCFT.toFixed(2) + ' CFT';
+        document.getElementById('matrixViewModal').style.display = 'block';
+    }
+
+    function closeModal() {
+        document.getElementById('matrixViewModal').style.display = 'none';
+    }
+
+    /* --- SAVE / PRINT / EXPORT UTILITIES --- */
+
+    function saveMatrixDataAsEntry() {
+        const grandTotal = calculateMatrixGrandTotal();
+        const reportName = document.getElementById('matrixName').value || "Volume Matrix Report";
+        const thickness = parseFloat(document.getElementById('globalThickness').value).toFixed(2);
+
+        if (grandTotal === 0) { alert("No data in matrix to save."); return; }
+
+        let detailedLog = `T=${thickness}"\n`;
+        let totalItems = 0;
+
+        matrixWidths.forEach(W => {
+            let logDetails = '';
+            let widthTotalCFT = 0;
+
+            matrixLengths.forEach(L => {
+                const id = `${W}x${thickness}x${L}`;
+                const data = matrixData[id];
+
+                if (data && data.nos > 0) {
+                    logDetails += `(L:${L}, N:${data.nos}, CFT:${data.cft.toFixed(2)}) `;
+                    widthTotalCFT += data.cft;
+                    totalItems += data.nos;
+                }
+            });
+
+            if (widthTotalCFT > 0) {
+                detailedLog += `${W}x${thickness}" (CFT:${widthTotalCFT.toFixed(2)}): ${logDetails.trim()}\n`;
+            }
+        });
+
+        const newMeasurement = {
+            id: Date.now(),
+            name: reportName,
+            length: "---",
+            width: `T:${thickness}"`,
+            thickness: "---",
+            nos: `TOTAL: ${totalItems} Nos`,
+            cft: grandTotal,
+            mode: 'Matrix',
+            details: detailedLog.trim()
+        };
+
+        measurements.push(newMeasurement);
+        saveMeasurements();
+        renderList();
+
+        clearMatrixInputs();
+        alert(`Total ${grandTotal.toFixed(2)} CFT saved successfully under name '${reportName}'.`);
+    }
+
+    function clearMatrixInputs() {
+        matrixData = {};
+        localStorage.removeItem('current_matrix_data');
+        document.getElementById('matrixName').value = '';
+        initializeMatrixTable();
+        calculateMatrixGrandTotal();
+    }
+
+    function deleteItem(id) {
+        if (confirm("Do you want to delete this report?")) {
+            measurements = measurements.filter(item => item.id !== id);
+            saveMeasurements();
+            renderList();
+        }
+    }
+
+    function clearList() {
+        if (confirm("Do you really want to clear all saved lists?")) {
+            measurements = [];
+            saveMeasurements();
+            renderList();
+        }
+    }
+
+    function exportToCSV() {
+        if (measurements.length === 0) { alert("No measurements in list to export."); return; }
+
+        let csvContent = "data:text/csv;charset=utf-8,";
+        csvContent += "No.,Name/Type,Thickness (Inch),Qty (Nos)/Details,CFT\n";
+
+        measurements.forEach((item, index) => {
+            const nosDetail = item.details.replace(/\n/g, ' | ').trim();
+            const thickness = item.width.replace('T:', '');
+
+            const row = [
+                index + 1,
+                `"${item.name.replace(/"/g, '""')}"`,
+                thickness,
+                `"${String(nosDetail).replace(/"/g, '""')}"`,
+                item.cft.toFixed(2)
+            ].join(",");
+            csvContent += row + "\n";
+        });
+
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `CFT_Matrix_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    function renderList() {
+        const listContainer = document.getElementById('listContainer');
+        let totalCFT = 0;
+
+        if (measurements.length === 0) {
+            listContainer.innerHTML = '<p style="text-align: center;">No matrix reports saved currently.</p>';
+            document.getElementById('totalCFTList').textContent = '0.00';
+            return;
+        }
+
+        let tableHTML = '<table><thead><tr><th>No.</th><th>Name/Type</th><th>Thickness (T)</th><th>Qty (Nos)/Details</th><th>CFT</th><th class="no-print">Action</th></tr></thead><tbody>';
+
+        measurements.forEach((item, index) => {
+            totalCFT += item.cft;
+
+            const nosDetail = item.details.replace(/\n/g, '<br>').trim();
+            const thicknessDisplay = item.width.replace('T:', '');
+
+            tableHTML += `
+                <tr>
+                    <td data-label="No.">${index + 1}</td>
+                    <td data-label="Name/Type">${item.name}</td>
+                    <td data-label="Thickness (T)">${thicknessDisplay}</td>
+                    <td data-label="Qty (Nos)/Details"><span style="font-size: 0.8em; display: block;">${nosDetail}</span></td>
+                    <td data-label="CFT">${item.cft.toFixed(2)}</td>
+                    <td data-label="Action" class="no-print">
+                        <button class="action-btn delete-btn" onclick="deleteItem(${item.id})">Delete</button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        tableHTML += '</tbody></table>';
+        listContainer.innerHTML = tableHTML;
+        document.getElementById('totalCFTList').textContent = totalCFT.toFixed(2);
+    }
+
+    /* --- NEW SAVE IMAGE / PDF LOGIC --- */
+    function prepareCleanReport(customerName) {
+        const container = document.getElementById('cleanReportArea');
+
+        if (measurements.length === 0) {
+            container.innerHTML = '<p style="text-align:center; padding: 20px;">No data to generate report.</p>';
+            return;
+        }
+
+        const dateStr = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+        let totalCFT = 0;
+        measurements.forEach(m => totalCFT += m.cft);
+
+        const custNameDisplay = customerName ? customerName : "__________________________";
+
+        // Styles
+        const fontFamily = "font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;";
+        const borderStyle = "border: 1px solid #444;";
+        const cellPadding = "padding: 8px 12px;";
+
+        let html = `
+            <div style="${fontFamily} padding: 30px; background: white; color: #000; max-width: 800px; margin: 0 auto;">
+                <!-- Header -->
+                <div style="border-bottom: 3px solid #0056b3; padding-bottom: 20px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                        <h1 style="margin: 0; font-size: 28px; color: #0056b3; text-transform: uppercase; letter-spacing: 1px;">Wood Volume Report</h1>
+                        <p style="margin: 5px 0 0 0; font-size: 14px; color: #666;">Detailed Measurement Sheet</p>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="background: #f8f9fa; padding: 10px 20px; border-radius: 4px; border: 1px solid #eee;">
+                            <p style="margin: 0; font-size: 12px; color: #888; text-transform: uppercase;">Date</p>
+                            <p style="margin: 0; font-weight: bold; font-size: 16px;">${dateStr}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Section -->
+                <div style="margin-bottom: 30px; background: #fcfcfc; padding: 15px; border-radius: 6px; border: 1px solid #eee;">
+                    <p style="margin: 0; font-size: 14px; color: #555;">Customer / Client Name:</p>
+                    <p style="margin: 5px 0 0 0; font-size: 18px; font-weight: bold; color: #333;">${custNameDisplay}</p>
+                </div>
+
+                <!-- Table -->
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    <thead>
+                        <tr style="background-color: #0056b3; color: white;">
+                            <th style="${borderStyle} border-color: #004494; ${cellPadding} width: 40px; text-align: center;">#</th>
+                            <th style="${borderStyle} border-color: #004494; ${cellPadding} text-align: left;">Planks / Description</th>
+                            <th style="${borderStyle} border-color: #004494; ${cellPadding} width: 60px; text-align: center;">Thick (T)</th>
+                            <th style="${borderStyle} border-color: #004494; ${cellPadding} text-align: left;">Details (Length &times; Nos)</th>
+                            <th style="${borderStyle} border-color: #004494; ${cellPadding} width: 80px; text-align: right;">CFT</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+        measurements.forEach((item, index) => {
+            const thicknessDisplay = item.width.replace('T:', '');
+            const rowBg = index % 2 === 0 ? '#fff' : '#f9f9f9';
+
+            // Parse details for block display
+            let formattedDetails = '';
+            const lines = item.details.split('\n');
+            lines.forEach(line => {
+                if(line.trim() === '' || line.startsWith('T=')) return;
+
+                // Expected format: "4x1.00" (CFT:2.50): (L:10, N:5, CFT:1.50) ..."
+                const parts = line.split(': ');
+                if(parts.length >= 2) {
+                    const prefix = parts[0].trim(); // e.g. "4x1.00" (CFT:2.50)"
+                    const measures = parts.slice(1).join(': '); // Rest of the string
+
+                    // Clean up prefix to just show Width if possible, or keep as is
+                    // prefix usually starts with Width
+                    const widthMatch = prefix.match(/^([\d\.]+)/);
+                    const widthVal = widthMatch ? widthMatch[1] : '?';
+
+                    formattedDetails += `<div style="margin-bottom: 4px; border-bottom: 1px dashed #e0e0e0; padding-bottom: 4px;">`;
+                    formattedDetails += `<span style="font-weight:bold; color:#0056b3; font-size:12px; margin-right:8px; display:inline-block; width:40px;">${widthVal}"</span>`;
+
+                    // Extract (L:..., N:...) blocks
+                    const blockRegex = /\(L:([\d\.]+), N:(\d+)/g;
+                    let match;
+                    while ((match = blockRegex.exec(measures)) !== null) {
+                        const L = match[1];
+                        const N = match[2];
+                        formattedDetails += `<span style="display:inline-block; background:#eef2f7; border:1px solid #cce; color:#333; border-radius:3px; padding:2px 6px; margin:0 4px 2px 0; font-size:11px; font-family:monospace;"><b>${L}'</b>&times;${N}</span>`;
+                    }
+                    formattedDetails += `</div>`;
+                } else {
+                    // Fallback for other formats
+                    formattedDetails += `<div>${line}</div>`;
+                }
+            });
+
+            if(formattedDetails === '') formattedDetails = item.details;
+
+            html += `
+                <tr style="background-color: ${rowBg};">
+                    <td style="${borderStyle} ${cellPadding} text-align: center; color: #666;">${index + 1}</td>
+                    <td style="${borderStyle} ${cellPadding} font-weight: 600;">${item.name}</td>
+                    <td style="${borderStyle} ${cellPadding} text-align: center;">${thicknessDisplay}</td>
+                    <td style="${borderStyle} ${cellPadding} vertical-align: top;">${formattedDetails}</td>
+                    <td style="${borderStyle} ${cellPadding} text-align: right; font-weight: bold; color: #333;">${item.cft.toFixed(2)}</td>
+                </tr>
+            `;
+        });        // Grand Total
+        html += `
+                    <tr style="background-color: #fff3cd; border-top: 2px solid #000;">
+                        <td colspan="4" style="${borderStyle} ${cellPadding} text-align: right; font-weight: bold; font-size: 15px; text-transform: uppercase;">Grand Total CFT</td>
+                        <td style="${borderStyle} ${cellPadding} text-align: right; font-weight: bold; font-size: 18px; color: #d63384;">${totalCFT.toFixed(2)}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Footer -->
+            <div style="margin-top: 50px; display: flex; justify-content: space-between; padding-top: 20px;">
+                <div style="text-align: center; width: 200px;">
+                    <div style="border-bottom: 1px solid #ccc; margin-bottom: 8px;"></div>
+                    <p style="margin: 0; font-size: 12px; color: #888;">Prepared By</p>
+                </div>
+                <div style="text-align: center; width: 200px;">
+                    <div style="border-bottom: 1px solid #ccc; margin-bottom: 8px;"></div>
+                    <p style="margin: 0; font-size: 12px; color: #888;">Authorized Signature</p>
+                </div>
+            </div>
+        </div>
+        `;
+
+        container.innerHTML = html;
+    }
+
+    function downloadImage() {
+        const custName = prompt("Enter Customer Name (Optional):", "");
+        prepareCleanReport(custName);
+        document.body.classList.add('saving-mode');
+        window.scrollTo(0, 0); // Scroll to top
+        const element = document.getElementById('cleanReportArea');
+
+        // Small delay to ensure the DOM updates and element becomes visible
+        setTimeout(() => {
+            html2canvas(element, { scale: 2, useCORS: true, scrollY: 0 }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'Wood_Report_' + new Date().toISOString().slice(0,10) + '.jpg';
+                link.href = canvas.toDataURL('image/jpeg', 0.9);
+                link.click();
+                document.body.classList.remove('saving-mode');
+            }).catch(err => {
+                console.error(err);
+                alert("Error generating image. Please try again.");
+                document.body.classList.remove('saving-mode');
+            });
+        }, 800);
+    }
+
+    function downloadPDF() {
+        const custName = prompt("Enter Customer Name (Optional):", "");
+        prepareCleanReport(custName);
+        document.body.classList.add('saving-mode');
+        window.scrollTo(0, 0); // Scroll to top
+        const element = document.getElementById('cleanReportArea');
+
+        // Small delay to ensure the DOM updates
+        setTimeout(() => {
+            const opt = {
+                margin: 0.2,
+                filename: 'Wood_Report_' + new Date().toISOString().slice(0,10) + '.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
+                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                document.body.classList.remove('saving-mode');
+            }).catch(err => {
+                console.error(err);
+                alert("Error generating PDF. Please try again.");
+                document.body.classList.remove('saving-mode');
+            });
+        }, 800);
+    }</script>
+</body>
+</head>
+</html>
